@@ -24,6 +24,7 @@ public class ChessGame
     private boolean whiteRookHMoved;
     private boolean blackRookAMoved;
     private boolean blackRookHMoved;
+    private boolean gameOver;
 
 
     public ChessGame() 
@@ -39,6 +40,7 @@ public class ChessGame
         whiteRookHMoved = false;
         blackRookAMoved = false;
         blackRookHMoved = false;
+        gameOver = false;
 
     }
 
@@ -472,6 +474,21 @@ public class ChessGame
         whiteRookHMoved = false;
         blackRookAMoved = false;
         blackRookHMoved = false;
+    }
+
+    /**
+     * Indicates whether the game has ended.
+     */
+
+    public boolean isGameOver() {
+        return gameOver;
+    }
+
+    /**
+     * Marks the game as finished.
+     */
+    public void endGame() {
+        gameOver = true;
     }
 
     /**
