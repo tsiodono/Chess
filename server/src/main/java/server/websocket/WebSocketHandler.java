@@ -1,4 +1,122 @@
 package server.websocket;
 
-public class WebSocketHandler {
+import com.google.gson.Gson;
+import com.google.gson.JsonParseException;
+import dataaccess.AuthDAO;
+import dataaccess.DataAccessException;
+import dataaccess.GameDAO;
+import model.AuthData;
+import model.GameData;
+import org.eclipse.jetty.websocket.api.Session;
+import websocket.commands.UserGameCommand;
+import websocket.messages.ErrorMessage;
+import websocket.messages.LoadGameMessage;
+import websocket.messages.NotificationMessage;
+
+import java.io.IOException;
+
+public final class WebSocketHandler {
+    private final Gson gson = new Gson();
+    private final AuthDAO auths;
+    private final GameDAO games;
+    private final ConnectionManager connections = new ConnectionManager();
+
+    public WebSocketHandler(AuthDAO auths, GameDAO games) {
+        this.auths = auths;
+        this.games = games;
+    }
+
+    public synchronized void onMessage(Session session, String json) {
+        try {
+            UserGameCommand command =
+                    gson.fromJson(json, UserGameCommand.class);
+
+            validateCommand(command);
+
+            switch (command.getCommandType()) {
+                case CONNECT -> connect(session, command);
+                default -> sendError(session,
+                        "This gameplay command is not implemented yet.");
+            }
+        } catch (JsonParseException ex) {
+            sendError(session, "Invalid command JSON.");
+        } catch (IllegalArgumentException ex) {
+            sendError(session, ex.getMessage());
+        } catch (DataAccessException ex) {
+            sendError(session, "Unable to access game data.");
+        } catch (IOException ex) {
+            connections.remove(session);
+        }
+    }
+
+    public synchronized void onClose(Session session) {
+        connections.remove(session);
+    }
+
+    private void validateCommand(UserGameCommand command) {
+        if (command == null || command.getCommandType() == null) {
+            throw new IllegalArgumentException("A command type is required.");
+        }
+
+        if (command.getAuthToken() == null
+                || command.getAuthToken().isBlank()) {
+            throw new IllegalArgumentException(
+                    "An authentication token is required.");
+        }
+
+        if (command.getGameID() == null || command.getGameID() <= 0) {
+            throw new IllegalArgumentException("A valid game ID is required.");
+        }
+    }
+
+    private void connect(Session session, UserGameCommand command)
+            throws DataAccessException, IOException {
+        AuthData auth = auths.find(command.getAuthToken())
+                .orElseThrow(() ->
+                        new IllegalArgumentException("Invalid authentication token."));
+
+        GameData game = games.find(command.getGameID())
+                .orElseThrow(() ->
+                        new IllegalArgumentException("Game does not exist."));
+
+        ConnectionManager.Connection existing = connections.get(session);
+
+        if (existing != null) {
+            if (existing.gameID() != game.gameID()
+                    || !existing.username().equals(auth.username())) {
+                throw new IllegalArgumentException(
+                        "Leave the current game before connecting to another.");
+            }
+
+            connections.send(session, new LoadGameMessage(game.game()));
+            return;
+        }
+
+        connections.add(session, game.gameID(), auth.username());
+        connections.send(session, new LoadGameMessage(game.game()));
+
+        String message = connectionMessage(auth.username(), game);
+        connections.broadcast(game.gameID(),
+                new NotificationMessage(message), session);
+    }
+
+    private String connectionMessage(String username, GameData game) {
+        if (username.equals(game.whiteUsername())) {
+            return username + " joined as the White player.";
+        }
+
+        if (username.equals(game.blackUsername())) {
+            return username + " joined as the Black player.";
+        }
+
+        return username + " joined as an observer.";
+    }
+
+    private void sendError(Session session, String reason) {
+        try {
+            connections.send(session, new ErrorMessage(reason));
+        } catch (IOException | IllegalStateException ex) {
+            connections.remove(session);
+        }
+    }
 }
