@@ -13,6 +13,7 @@ import service.GameService;
 import service.ServiceException;
 import service.UserService;
 import io.javalin.*;
+import server.websocket.WebSocketHandler;
 
 public class Server {
 
@@ -47,6 +48,18 @@ public class Server {
         javalin.get("/game", handler::listGames);
         javalin.post("/game", handler::createGame);
         javalin.put("/game", handler::joinGame);
+
+        WebSocketHandler webSocketHandler = new WebSocketHandler(auths, games);
+
+        javalin.ws("/ws", ws -> {
+            ws.onConnect(ctx -> ctx.enableAutomaticPings());
+
+            ws.onMessage(ctx -> webSocketHandler.onMessage(ctx.session, ctx.message()));
+
+            ws.onClose(ctx -> webSocketHandler.onClose(ctx.session));
+
+            ws.onError(ctx -> webSocketHandler.onClose(ctx.session));
+        });
 
         javalin.exception(ServiceException.class,(ex, ctx) -> json.error(ctx, ex.statusCode(), ex.getMessage()));
 
