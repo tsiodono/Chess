@@ -44,6 +44,7 @@ public final class WebSocketHandler {
             switch (command.getCommandType()) {
                 case CONNECT -> connect(session, command);
                 case MAKE_MOVE -> makeMove(session, json, command);
+                case LEAVE -> leave(session,command);
                 default -> sendError(session,
                         "This gameplay command is not implemented yet.");
             }
@@ -58,11 +59,8 @@ public final class WebSocketHandler {
         }
     }
 
-    private void makeMove(
-            Session session,
-            String json,
-            UserGameCommand command
-    ) throws DataAccessException, IOException {
+    private void makeMove(Session session, String json, UserGameCommand command)
+            throws DataAccessException, IOException {
         // The client must have successfully connected to this game.
         ConnectionManager.Connection connection = connections.get(session);
         if (connection == null
@@ -189,6 +187,53 @@ public final class WebSocketHandler {
                     null
             );
         }
+    }
+
+    private void leave(Session session, UserGameCommand command)
+            throws DataAccessException, IOException {
+        ConnectionManager.Connection connection = connections.get(session);
+
+        if (connection == null
+                || connection.gameID() != command.getGameID()) {
+            sendError(session, "You are not connected to this game.");
+            return;
+        }
+
+        AuthData auth = auths.find(command.getAuthToken())
+                .orElseThrow(() ->
+                        new IllegalArgumentException("Invalid authentication token."));
+
+        if (!auth.username().equals(connection.username())) {
+            sendError(session, "This connection belongs to another user.");
+            return;
+        }
+
+        GameData game = games.find(command.getGameID())
+                .orElseThrow(() ->
+                        new IllegalArgumentException("Game does not exist."));
+
+        boolean wasWhite = auth.username().equals(game.whiteUsername());
+        boolean wasBlack = auth.username().equals(game.blackUsername());
+
+        if (wasWhite || wasBlack) {
+            GameData updatedGame = new GameData(
+                    game.gameID(),
+                    wasWhite ? null : game.whiteUsername(),
+                    wasBlack ? null : game.blackUsername(),
+                    game.gameName(),
+                    game.game()
+            );
+            games.update(updatedGame);
+        }
+
+        // Remove them before broadcasting so they no longer receive the notice.
+        connections.remove(session);
+
+        connections.broadcast(
+                game.gameID(),
+                new NotificationMessage(auth.username() + " left the game."),
+                null
+        );
     }
 
     private String usernameForColor(
