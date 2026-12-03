@@ -45,6 +45,7 @@ public final class WebSocketHandler {
                 case CONNECT -> connect(session, command);
                 case MAKE_MOVE -> makeMove(session, json, command);
                 case LEAVE -> leave(session,command);
+                case RESIGN -> resign(session,command);
                 default -> sendError(session,
                         "This gameplay command is not implemented yet.");
             }
@@ -232,6 +233,53 @@ public final class WebSocketHandler {
         connections.broadcast(
                 game.gameID(),
                 new NotificationMessage(auth.username() + " left the game."),
+                null
+        );
+    }
+
+    private void resign(Session session, UserGameCommand command)
+            throws DataAccessException, IOException {
+        ConnectionManager.Connection connection = connections.get(session);
+
+        if (connection == null
+                || connection.gameID() != command.getGameID()) {
+            sendError(session, "You are not connected to this game.");
+            return;
+        }
+
+        AuthData auth = auths.find(command.getAuthToken())
+                .orElseThrow(() ->
+                        new IllegalArgumentException("Invalid authentication token."));
+
+        if (!auth.username().equals(connection.username())) {
+            sendError(session, "This connection belongs to another user.");
+            return;
+        }
+
+        GameData game = games.find(command.getGameID())
+                .orElseThrow(() ->
+                        new IllegalArgumentException("Game does not exist."));
+
+        boolean isPlayer = auth.username().equals(game.whiteUsername())
+                || auth.username().equals(game.blackUsername());
+
+        if (!isPlayer) {
+            sendError(session, "Observers cannot resign.");
+            return;
+        }
+
+        if (game.game().isGameOver()) {
+            sendError(session, "The game is already over.");
+            return;
+        }
+
+        game.game().endGame();
+        games.update(game);
+
+        // Include the resigning player and any observers.
+        connections.broadcast(
+                game.gameID(),
+                new NotificationMessage(auth.username() + " resigned."),
                 null
         );
     }
