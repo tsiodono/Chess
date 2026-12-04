@@ -53,20 +53,25 @@ public final class GameplayUI {
             String line = input.nextLine().trim().toLowerCase();
 
             switch (line) {
-                case "move" -> out.println("Usage: move <start square> <end square> [promotion]");
-                if (line.startsWith("move ")) {
-                    makeMove(line);
-                }
+                case "move" -> out.println(
+                        "Usage: move <start square> <end square> [promotion]");
                 case "help" -> showHelp();
                 case "redraw" -> redraw();
+                case "resign" -> resign();
                 case "leave" -> {
                     send(UserGameCommand.CommandType.LEAVE);
                     webSocket.close();
                     playing = false;
                 }
                 case "" -> { }
-                default -> out.println(
-                        "Unknown gameplay command. Type 'help' for commands.");
+                default -> {
+                    if (line.startsWith("move ")) {
+                        makeMove(line);
+                    } else {
+                        out.println(
+                                "Unknown gameplay command. Type 'help' for commands.");
+                    }
+                }
             }
         }
     }
@@ -119,6 +124,22 @@ public final class GameplayUI {
             webSocket.send(new MakeMoveCommand(authToken, gameID, move));
         } catch (IllegalArgumentException ex) {
             out.println(ex.getMessage());
+        }
+    }
+
+    private void resign() {
+        out.print("Are you sure you want to resign? (yes/no): ");
+
+        if (!input.hasNextLine()) {
+            return;
+        }
+
+        String answer = input.nextLine().trim().toLowerCase();
+
+        if (answer.equals("yes") || answer.equals("y")) {
+            send(UserGameCommand.CommandType.RESIGN);
+        } else {
+            out.println("Resignation cancelled.");
         }
     }
 
