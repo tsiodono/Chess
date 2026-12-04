@@ -349,8 +349,6 @@ public class ChessGame
     /**
      * Makes a move in the chess game
      *
-     * @param move chess move to perform
-     * @throws InvalidMoveException if move is invalid
      */
     public void makeMove(ChessMove move) throws InvalidMoveException 
     {
@@ -383,8 +381,6 @@ public class ChessGame
     /**
      * Determines if the given team is in check
      *
-     * @param teamColor which team to check for check
-     * @return True if the specified team is in check
      */
     public boolean isInCheck(TeamColor teamColor) 
     {
@@ -424,9 +420,6 @@ public class ChessGame
     }
     /**
      * Determines if the given team is in checkmate
-     *
-     * @param teamColor which team to check for checkmate
-     * @return True if the specified team is in checkmate
      */
     public boolean isInCheckmate(TeamColor teamColor)
     {
@@ -449,22 +442,13 @@ public class ChessGame
         }
         return false;
     }
-    /**
-     * Determines if the given team is in stalemate, which here is defined as having
-     * no valid moves while not in check.
-     *
-     * @param teamColor which team to check for stalemate
-     * @return True if the specified team is in stalemate, otherwise false
-     */
+
+    //Determines if the given team is in stalemate, which here is defined as having no valid moves while not in check.
     public boolean isInStalemate(TeamColor teamColor)
     {
         return !isInCheck(teamColor) && !legalMoves(teamColor);
     }
-    /**
-     * Sets this game's chessboard to a given board
-     *
-     * @param board the new board to use
-     */
+    //Sets this game's chessboard to a given board
     public void setBoard(ChessBoard board) {
         this.board = board;
         lastMove = null;
@@ -476,26 +460,18 @@ public class ChessGame
         blackRookHMoved = false;
     }
 
-    /**
-     * Indicates whether the game has ended.
-     */
 
     public boolean isGameOver() {
         return gameOver;
     }
 
-    /**
-     * Marks the game as finished.
-     */
+    //Marks the game as finished.
     public void endGame() {
         gameOver = true;
     }
 
-    /**
-     * Gets the current chessboard
-     *
-     * @return the chessboard
-     */
+    //Gets the current chessboard
+
     public ChessBoard getBoard() 
     {
         return this.board;
