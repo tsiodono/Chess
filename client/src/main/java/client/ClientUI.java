@@ -174,8 +174,7 @@ public final class ClientUI {
         server.joinGame(session.authToken(), game.gameID(), color);
         connectToGame(game,color);
         out.println("Joined " + game.gameName() + " as " + color.name().toLowerCase() + ".");
-        BoardPrinter.drawInitialBoard(color, out);
-        out.println("Gameplay commands will be available in a later phase.");
+        new GameplayUI(serverPort, session.authToken(), game.gameID(), color, input, out).run();
     }
 
     private void observeGame() {
@@ -185,8 +184,7 @@ public final class ClientUI {
         }
         connectToGame(game, ChessGame.TeamColor.WHITE);
         out.println("Observing " + game.gameName() + " from White's perspective.");
-        BoardPrinter.drawInitialBoard(ChessGame.TeamColor.WHITE, out);
-        out.println("Live observation will be available in a later phase.");
+        new GameplayUI(serverPort, session.authToken(), game.gameID(), ChessGame.TeamColor.WHITE, input, out).run();
     }
 
     private GameInfo chooseGame() {
