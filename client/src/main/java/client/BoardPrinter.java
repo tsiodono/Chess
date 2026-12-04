@@ -4,6 +4,7 @@ import chess.ChessBoard;
 import chess.ChessGame;
 import chess.ChessPiece;
 import chess.ChessPosition;
+import java.util.Set;
 
 import java.io.PrintStream;
 
@@ -15,6 +16,7 @@ public final class BoardPrinter {
     private static final String BLACK_PIECE = "\u001b[38;5;12m";
     private static final String RESET = "\u001b[0m";
     private static final String FILES = "abcdefgh";
+    private static final String HIGHLIGHT = "\u001b[48;5;220m";
 
     private BoardPrinter() { }
 
@@ -23,9 +25,18 @@ public final class BoardPrinter {
             ChessGame.TeamColor perspective,
             PrintStream out
     ) {
+        drawBoard(game, perspective, out, Set.of());
+    }
+
+    public static void drawBoard(
+            ChessGame game,
+            ChessGame.TeamColor perspective,
+            PrintStream out,
+            Set<ChessPosition> highlightedSquares
+    ) {
         if (game == null || perspective == null || out == null) {
             throw new IllegalArgumentException(
-                    "A game, board perspective, and output stream are required.");
+                    "Game, perspective, output, and highlights are required.");
         }
 
         ChessBoard board = game.getBoard();
@@ -40,15 +51,19 @@ public final class BoardPrinter {
                 int column = blackPerspective
                         ? 8 - displayColumn : displayColumn + 1;
                 boolean lightSquare = (row + column) % 2 != 0;
-                ChessPiece piece =
-                        board.getPiece(new ChessPosition(row, column));
+
+                ChessPosition position = new ChessPosition(row, column);
+                ChessPiece piece = board.getPiece(position);
                 String glyph = piece == null ? "   " : " " + symbol(piece) + " ";
                 String pieceColor = piece == null ? ""
                         : piece.getTeamColor() == ChessGame.TeamColor.WHITE
                         ? WHITE_PIECE : BLACK_PIECE;
 
-                out.print((lightSquare ? LIGHT : DARK)
-                        + pieceColor + glyph + RESET);
+                String background = highlightedSquares.contains(position)
+                        ? HIGHLIGHT
+                        : lightSquare ? LIGHT : DARK;
+
+                out.print(background + pieceColor + glyph + RESET);
             }
 
             out.println("  " + row);
