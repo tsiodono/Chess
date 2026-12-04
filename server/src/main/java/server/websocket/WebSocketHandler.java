@@ -63,7 +63,6 @@ public final class WebSocketHandler {
 
     private void makeMove(Session session, String json, UserGameCommand command)
             throws DataAccessException, IOException {
-        // The client must have successfully connected to this game.
         GameContext context = getAuthorizedGameContext(session, command);
         if (context == null) {
             return;
@@ -71,7 +70,6 @@ public final class WebSocketHandler {
 
         AuthData auth = context.auth();
         GameData storedGame = context.game();
-
 
         ChessGame.TeamColor playerColor;
         if (auth.username().equals(storedGame.whiteUsername())) {
@@ -94,19 +92,15 @@ public final class WebSocketHandler {
             return;
         }
 
-        MakeMoveCommand moveCommand =
-                gson.fromJson(json, MakeMoveCommand.class);
+        MakeMoveCommand moveCommand = gson.fromJson(json, MakeMoveCommand.class);
         ChessMove move = moveCommand.getMove();
 
-        if (move == null
-                || move.getStartPosition() == null
-                || move.getEndPosition() == null) {
+        if (move == null || move.getStartPosition() == null || move.getEndPosition() == null) {
             sendError(session, "The move is missing a start or end position.");
             return;
         }
 
-        ChessPiece movingPiece =
-                game.getBoard().getPiece(move.getStartPosition());
+        ChessPiece movingPiece = game.getBoard().getPiece(move.getStartPosition());
 
         if (movingPiece == null || movingPiece.getTeamColor() != playerColor) {
             sendError(session, "You can only move your own piece.");
@@ -136,23 +130,13 @@ public final class WebSocketHandler {
         );
         games.update(updatedGame);
 
-        // All participants, including the mover, need the updated board.
+        connections.broadcast(updatedGame.gameID(), new LoadGameMessage(game), null);
+
         connections.broadcast(
                 updatedGame.gameID(),
-                new LoadGameMessage(game),
-                null
-        );
+                new NotificationMessage(auth.username() + " moved " + moveDescription + ".")
+                ,session);
 
-        // The move notification goes to everyone except the mover.
-        connections.broadcast(
-                updatedGame.gameID(),
-                new NotificationMessage(
-                        auth.username() + " moved " + moveDescription + "."
-                ),
-                session
-        );
-
-        // Check, checkmate, and stalemate notices go to every participant.
         if (game.isInCheckmate(nextTurn)) {
             connections.broadcast(
                     updatedGame.gameID(),
@@ -170,8 +154,7 @@ public final class WebSocketHandler {
                     null
             );
         } else if (game.isInStalemate(nextTurn)) {
-            connections.broadcast(
-                    updatedGame.gameID(),
+            connections.broadcast(updatedGame.gameID(),
                     new NotificationMessage("The game ended in stalemate."),
                     null
             );
