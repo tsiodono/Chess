@@ -18,31 +18,6 @@ public final class BoardPrinter {
 
     private BoardPrinter() { }
 
-    public static void drawInitialBoard(ChessGame.TeamColor perspective, PrintStream out) {
-        if (perspective == null || out == null) {
-            throw new IllegalArgumentException("A board perspective and output stream are required.");
-        }
-        ChessBoard board = new ChessGame().getBoard();
-        boolean blackPerspective = perspective == ChessGame.TeamColor.BLACK;
-
-        out.println("    " + fileLabels(blackPerspective));
-        for (int displayRow = 0; displayRow < 8; displayRow++) {
-            int row = blackPerspective ? displayRow + 1 : 8 - displayRow;
-            out.print(" " + row + "  ");
-            for (int displayColumn = 0; displayColumn < 8; displayColumn++) {
-                int column = blackPerspective ? 8 - displayColumn : displayColumn + 1;
-                boolean lightSquare = (row + column) % 2 != 0;
-                ChessPiece piece = board.getPiece(new ChessPosition(row, column));
-                String glyph = piece == null ? "   " : " " + symbol(piece) + " ";
-                String pieceColor = piece == null ? "" : piece.getTeamColor() == ChessGame.TeamColor.WHITE
-                        ? WHITE_PIECE : BLACK_PIECE;
-                out.print((lightSquare ? LIGHT : DARK) + pieceColor + glyph + RESET);
-            }
-            out.println("  " + row);
-        }
-        out.println("    " + fileLabels(blackPerspective));
-    }
-
     public static void drawBoard(
             ChessGame game,
             ChessGame.TeamColor perspective,
