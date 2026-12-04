@@ -28,7 +28,7 @@ public final class ClientMain {
         }
 
         ServerFacade server = new ServerFacade(port);
-        ClientUI ui = new ClientUI(server, new Scanner(System.in), System.out);
+        ClientUI ui = new ClientUI(server, port, new Scanner(System.in), System.out);
         ui.run();
     }
 }

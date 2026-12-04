@@ -9,16 +9,24 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Scanner;
 
+import websocket.messages.LoadGameMessage;
+import websocket.messages.ErrorMessage;
+import websocket.messages.NotificationMessage;
+import websocket.commands.UserGameCommand;
+
 /** Console interface for account and pregame actions. */
 public final class ClientUI {
     private final ServerFacade server;
+    private final int serverPort;
+    private WebSocketCommunicator webSocket;
     private final Scanner input;
     private final PrintStream out;
     private AuthData session;
     private List<GameInfo> games = List.of();
 
-    public ClientUI(ServerFacade server, Scanner input, PrintStream out) {
+    public ClientUI(ServerFacade server, int serverPort, Scanner input, PrintStream out) {
         this.server = server;
+        this.serverPort = serverPort;
         this.input = input;
         this.out = out;
     }
@@ -103,6 +111,28 @@ public final class ClientUI {
         out.println("You have logged out.");
     }
 
+    private void connectToGame(
+            GameInfo game,
+            ChessGame.TeamColor perspective
+    ) {
+        webSocket = new WebSocketCommunicator(message -> {
+            if (message instanceof LoadGameMessage loadMessage) {
+                BoardPrinter.drawBoard(loadMessage.getGame(), perspective, out);
+            } else if (message instanceof ErrorMessage errorMessage) {
+                out.println(errorMessage.getErrorMessage());
+            } else if (message instanceof NotificationMessage notification) {
+                out.println(notification.getMessage());
+            }
+        });
+
+        webSocket.connect("localhost", serverPort);
+        webSocket.send(new UserGameCommand(
+                UserGameCommand.CommandType.CONNECT,
+                session.authToken(),
+                game.gameID()
+        ));
+    }
+
     private void createGame() {
         String name = prompt("Game name: ");
         if (name == null) {
@@ -142,6 +172,7 @@ public final class ClientUI {
             return;
         }
         server.joinGame(session.authToken(), game.gameID(), color);
+        connectToGame(game,color);
         out.println("Joined " + game.gameName() + " as " + color.name().toLowerCase() + ".");
         BoardPrinter.drawInitialBoard(color, out);
         out.println("Gameplay commands will be available in a later phase.");
@@ -152,6 +183,7 @@ public final class ClientUI {
         if (game == null) {
             return;
         }
+        connectToGame(game, ChessGame.TeamColor.WHITE);
         out.println("Observing " + game.gameName() + " from White's perspective.");
         BoardPrinter.drawInitialBoard(ChessGame.TeamColor.WHITE, out);
         out.println("Live observation will be available in a later phase.");
