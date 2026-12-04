@@ -28,6 +28,7 @@ public final class WebSocketHandler {
     private final AuthDAO auths;
     private final GameDAO games;
     private final ConnectionManager connections = new ConnectionManager();
+    private record GameContext(AuthData auth, GameData game) {}
 
     public WebSocketHandler(AuthDAO auths, GameDAO games) {
         this.auths = auths;
@@ -63,27 +64,14 @@ public final class WebSocketHandler {
     private void makeMove(Session session, String json, UserGameCommand command)
             throws DataAccessException, IOException {
         // The client must have successfully connected to this game.
-        ConnectionManager.Connection connection = connections.get(session);
-        if (connection == null
-                || connection.gameID() != command.getGameID()) {
-            sendError(session, "You are not connected to this game.");
+        GameContext context = getAuthorizedGameContext(session, command);
+        if (context == null) {
             return;
         }
 
-        // Recheck the token so a stale or invalid session cannot move.
-        AuthData auth = auths.find(command.getAuthToken())
-                .orElseThrow(() ->
-                        new IllegalArgumentException("Invalid authentication token."));
+        AuthData auth = context.auth();
+        GameData storedGame = context.game();
 
-        if (!auth.username().equals(connection.username())) {
-            sendError(session, "This connection belongs to another user.");
-            return;
-        }
-
-        // Observers are connected but do not have a player seat.
-        GameData storedGame = games.find(command.getGameID())
-                .orElseThrow(() ->
-                        new IllegalArgumentException("Game does not exist."));
 
         ChessGame.TeamColor playerColor;
         if (auth.username().equals(storedGame.whiteUsername())) {
@@ -192,26 +180,13 @@ public final class WebSocketHandler {
 
     private void leave(Session session, UserGameCommand command)
             throws DataAccessException, IOException {
-        ConnectionManager.Connection connection = connections.get(session);
-
-        if (connection == null
-                || connection.gameID() != command.getGameID()) {
-            sendError(session, "You are not connected to this game.");
+        GameContext context = getAuthorizedGameContext(session, command);
+        if (context == null) {
             return;
         }
 
-        AuthData auth = auths.find(command.getAuthToken())
-                .orElseThrow(() ->
-                        new IllegalArgumentException("Invalid authentication token."));
-
-        if (!auth.username().equals(connection.username())) {
-            sendError(session, "This connection belongs to another user.");
-            return;
-        }
-
-        GameData game = games.find(command.getGameID())
-                .orElseThrow(() ->
-                        new IllegalArgumentException("Game does not exist."));
+        AuthData auth = context.auth();
+        GameData game = context.game();
 
         boolean wasWhite = auth.username().equals(game.whiteUsername());
         boolean wasBlack = auth.username().equals(game.blackUsername());
@@ -239,26 +214,14 @@ public final class WebSocketHandler {
 
     private void resign(Session session, UserGameCommand command)
             throws DataAccessException, IOException {
-        ConnectionManager.Connection connection = connections.get(session);
 
-        if (connection == null
-                || connection.gameID() != command.getGameID()) {
-            sendError(session, "You are not connected to this game.");
+        GameContext context = getAuthorizedGameContext(session, command);
+        if (context == null) {
             return;
         }
 
-        AuthData auth = auths.find(command.getAuthToken())
-                .orElseThrow(() ->
-                        new IllegalArgumentException("Invalid authentication token."));
-
-        if (!auth.username().equals(connection.username())) {
-            sendError(session, "This connection belongs to another user.");
-            return;
-        }
-
-        GameData game = games.find(command.getGameID())
-                .orElseThrow(() ->
-                        new IllegalArgumentException("Game does not exist."));
+        AuthData auth = context.auth();
+        GameData game = context.game();
 
         boolean isPlayer = auth.username().equals(game.whiteUsername())
                 || auth.username().equals(game.blackUsername());
@@ -282,6 +245,34 @@ public final class WebSocketHandler {
                 new NotificationMessage(auth.username() + " resigned."),
                 null
         );
+    }
+
+    private GameContext getAuthorizedGameContext(
+            Session session, UserGameCommand command
+    ) throws DataAccessException {
+        ConnectionManager.Connection connection = connections.get(session);
+        if (connection == null
+                || connection.gameID() != command.getGameID()) {
+            sendError(session, "You are not connected to this game.");
+            return null;
+        }
+
+        // Recheck the token so a stale or invalid session cannot move.
+        AuthData auth = auths.find(command.getAuthToken())
+                .orElseThrow(() ->
+                        new IllegalArgumentException("Invalid authentication token."));
+
+        if (!auth.username().equals(connection.username())) {
+            sendError(session, "This connection belongs to another user.");
+            return null;
+        }
+
+        // Observers are connected but do not have a player seat.
+        GameData game = games.find(command.getGameID())
+                .orElseThrow(() ->
+                        new IllegalArgumentException("Game does not exist."));
+
+        return new GameContext(auth,game);
     }
 
     private String usernameForColor(
