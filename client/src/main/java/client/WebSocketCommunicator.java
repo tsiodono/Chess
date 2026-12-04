@@ -14,6 +14,12 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
 
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
+import websocket.messages.ErrorMessage;
+import websocket.messages.LoadGameMessage;
+import websocket.messages.NotificationMessage;
+
 public final class WebSocketCommunicator {
     private final Gson gson = new Gson();
     private final Consumer<ServerMessage> observer;
@@ -74,7 +80,7 @@ public final class WebSocketCommunicator {
 
             if (last) {
                 ServerMessage serverMessage =
-                        gson.fromJson(message.toString(), ServerMessage.class);
+                        parseServerMessage(message.toString());
                 message.setLength(0);
                 observer.accept(serverMessage);
             }
@@ -87,5 +93,17 @@ public final class WebSocketCommunicator {
         public void onError(WebSocket webSocket, Throwable error) {
             System.err.println("WebSocket error: " + error.getMessage());
         }
+    }
+
+    private ServerMessage parseServerMessage(String json) {
+        JsonObject object = gson.fromJson(json, JsonObject.class);
+        String type = object.get("serverMessageType").getAsString();
+
+        return switch (ServerMessage.ServerMessageType.valueOf(type)) {
+            case LOAD_GAME -> gson.fromJson(json, LoadGameMessage.class);
+            case ERROR -> gson.fromJson(json, ErrorMessage.class);
+            case NOTIFICATION ->
+                    gson.fromJson(json, NotificationMessage.class);
+        };
     }
 }
