@@ -43,6 +43,44 @@ public final class BoardPrinter {
         out.println("    " + fileLabels(blackPerspective));
     }
 
+    public static void drawBoard(
+            ChessGame game,
+            ChessGame.TeamColor perspective,
+            PrintStream out
+    ) {
+        if (game == null || perspective == null || out == null) {
+            throw new IllegalArgumentException(
+                    "A game, board perspective, and output stream are required.");
+        }
+
+        ChessBoard board = game.getBoard();
+        boolean blackPerspective = perspective == ChessGame.TeamColor.BLACK;
+
+        out.println("    " + fileLabels(blackPerspective));
+        for (int displayRow = 0; displayRow < 8; displayRow++) {
+            int row = blackPerspective ? displayRow + 1 : 8 - displayRow;
+            out.print(" " + row + "  ");
+
+            for (int displayColumn = 0; displayColumn < 8; displayColumn++) {
+                int column = blackPerspective
+                        ? 8 - displayColumn : displayColumn + 1;
+                boolean lightSquare = (row + column) % 2 != 0;
+                ChessPiece piece =
+                        board.getPiece(new ChessPosition(row, column));
+                String glyph = piece == null ? "   " : " " + symbol(piece) + " ";
+                String pieceColor = piece == null ? ""
+                        : piece.getTeamColor() == ChessGame.TeamColor.WHITE
+                        ? WHITE_PIECE : BLACK_PIECE;
+
+                out.print((lightSquare ? LIGHT : DARK)
+                        + pieceColor + glyph + RESET);
+            }
+
+            out.println("  " + row);
+        }
+        out.println("    " + fileLabels(blackPerspective));
+    }
+
     private static String fileLabels(boolean blackPerspective) {
         StringBuilder labels = new StringBuilder();
         for (int index = 0; index < 8; index++) {
